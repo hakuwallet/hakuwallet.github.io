@@ -31,6 +31,12 @@
 <iframe id="app" title="Haku Wallet" allow="clipboard-write" src="about:blank"></iframe>
 <script>
   var URL_APP = 'https://script.google.com/macros/s/AKfycbyjsHsFaCVvgQJNjEQFAijpBhR0AIvXaYqmhr7I_P1XW2T1U9utK5X_ETR1TOcgmvby1A/exec';
+  // El widget abre ./?nuevo=gasto. Se quita de la dirección para que al recargar no se abra otro registro.
+  if (new URLSearchParams(location.search).get('nuevo') === 'gasto') {
+    URL_APP += '?nuevo=gasto';
+    history.replaceState(null, '', './');
+    document.getElementById('msg').textContent = 'Abriendo un gasto nuevo…';
+  }
   var f = document.getElementById('app');
   if (!navigator.onLine) { document.getElementById('msg').style.display = 'none'; document.getElementById('off').style.display = 'block'; }
   else { f.addEventListener('load', function () { if (f.src !== 'about:blank') f.classList.add('on'); }); f.src = URL_APP; }

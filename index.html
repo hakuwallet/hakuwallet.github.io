@@ -9,23 +9,36 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="app-192.png">
 <link rel="apple-touch-icon" href="app-192.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com">
+<link rel="preload" href="montserrat.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face{font-family:Montserrat;src:url(montserrat.woff2) format('woff2');font-weight:100 900;font-display:swap}
   html,body{margin:0;height:100%;background:#F2F5FA;font-family:Montserrat,system-ui,sans-serif;overflow:hidden}
   #app{position:fixed;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .3s}
   #app.on{opacity:1}
   #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#0F172A}
-  #splash img{width:96px;height:96px;border-radius:24px;box-shadow:0 8px 24px rgba(15,23,42,.12)}
-  #splash b{font-size:20px}
-  #splash small{color:#64748B;font-size:13px}
+  #splash img{height:104px;width:auto}
+  #splash b{font-size:24px;font-weight:800;letter-spacing:-.01em;margin-top:-4px}
+  #splash small{color:#475569;font-size:16px;font-weight:500}
+  /* La tarjeta del saldo: suben las barras del mes y pasa el brillo */
+  #tar{position:relative;width:248px;height:156px;margin:12px 0 6px;border-radius:26px;overflow:hidden;background:linear-gradient(135deg,#211C4B,#4338CA 50%,#0E7490);box-shadow:0 18px 36px #4338CA40}
+  #tar u{position:absolute;left:22px;top:24px;width:112px;height:16px;border-radius:8px;background:#fff}#tar u+u{top:50px;width:70px;height:9px;opacity:.55}
+  #tar i{position:absolute;bottom:22px;width:24px;border-radius:8px;background:#67E8F9;transform-origin:bottom;animation:sube 2.2s cubic-bezier(.2,.8,.2,1) infinite both}
+  #tar i:nth-of-type(1){left:22px;height:26px}#tar i:nth-of-type(2){left:56px;height:42px;animation-delay:.1s}#tar i:nth-of-type(3){left:90px;height:34px;animation-delay:.2s}#tar i:nth-of-type(4){left:124px;height:58px;animation-delay:.3s}#tar i:nth-of-type(5){left:158px;height:48px;animation-delay:.4s}#tar i:nth-of-type(6){left:192px;height:84px;background:#fff;animation-delay:.5s}
+  @keyframes sube{0%{transform:scaleY(.12)}40%,80%{transform:none}100%{transform:scaleY(.12)}}
+  @media(prefers-reduced-motion:reduce){#tar i{animation:none}#app{transition:none}}
   #off{display:none;max-width:280px;text-align:center;font-size:14px;color:#475569}
   #off a{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:12px;background:#4F46E5;color:#fff;text-decoration:none;font-weight:700}
 </style>
 </head>
 <body>
 <div id="splash">
-  <img src="icon-192.png" alt="">
+  <img src="haku.png" alt="">
   <b>Haku Wallet</b>
-  <small id="msg">Cargando…</small>
+  <div id="tar" aria-hidden="true"><u></u><u></u><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <small id="msg">Abriendo tus cuentas…</small>
   <div id="off">No hay conexión a internet. Haku Wallet necesita internet para traer los datos de la hoja.<br><a href="./">Reintentar</a></div>
 </div>
 <iframe id="app" title="Haku Wallet" allow="clipboard-write" src="about:blank"></iframe>

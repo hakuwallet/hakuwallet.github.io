@@ -1,5 +1,5 @@
 // Haku Wallet: guarda la portada para abrir rápido; los datos siempre vienen de Google.
-var C = 'haku-shell-v2', F = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
+var C = 'haku-shell-v3', F = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'app-192.png'];
 var OK = F.map(function (x) { return new URL(x, location.href).pathname; });
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(C).then(function (c) { return c.addAll(F); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== C; }).map(function (x) { return caches.delete(x); })); })); self.clients.claim(); });

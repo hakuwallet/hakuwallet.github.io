@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prueba de voz</title>
+<meta name="theme-color" content="#F2F5FA">
+<link rel="icon" href="../icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F2F5FA;color:#0F172A;font:17px/1.5 Montserrat,system-ui,sans-serif;padding:20px 16px 48px}
+main{max-width:520px;margin:auto}
+h1{font-size:26px;line-height:1.15;margin:0 0 4px}
+p{margin:0}.gris{color:#475569;font-size:15px}
+.barra{display:flex;gap:5px;margin:18px 0}
+.barra i{flex:1;height:8px;border-radius:4px;background:#CBD5E1}.barra .bien{background:#15803D}.barra .mal{background:#B91C1C}.barra .ya{background:#4F46E5}
+.caja{background:#fff;border-radius:20px;padding:20px;margin-top:14px}
+.frase{font-size:23px;line-height:1.3;font-weight:700;margin:6px 0 18px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;min-height:50px;padding:10px 18px;cursor:pointer;background:#E2E8F0;color:#0F172A}
+button:focus-visible,input:focus-visible{outline:3px solid #0F172A;outline-offset:2px}
+#hablar{width:100%;min-height:76px;font-size:20px;background:#4F46E5;color:#fff}
+#hablar.oye{background:#B91C1C}
+.fila{display:flex;gap:10px;margin-top:14px}.fila button{flex:1}
+.si{background:#15803D;color:#fff}.no{background:#B91C1C;color:#fff}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0}dt{color:#475569}dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+input{font:inherit;width:100%;min-height:50px;border:1px solid #64748B;border-radius:14px;padding:10px 14px;background:#fff;color:inherit;margin-top:6px}
+#aviso{color:#B91C1C;font-weight:600;margin-top:12px}#aviso:empty{display:none}
+textarea{font:15px/1.45 inherit;width:100%;height:220px;border:1px solid #64748B;border-radius:14px;padding:12px;margin-top:12px;color:inherit;background:#fff}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba de voz</h1>
+  <p class="gris" id="paso"></p>
+  <div class="barra" id="barra" aria-hidden="true"></div>
+
+  <section id="prueba">
+    <div class="caja">
+      <p class="gris" id="lee">Toca el botón y lee en voz alta:</p>
+      <p class="frase" id="frase"></p>
+      <button id="hablar">Hablar</button>
+      <p id="aviso" role="alert"></p>
+      <form id="escribir" style="margin-top:16px">
+        <label class="gris" for="texto">Si el botón no funciona, usa el micrófono del teclado:</label>
+        <input id="texto" autocomplete="off" enterkeyhint="done">
+        <div class="fila"><button>Usar este texto</button></div>
+      </form>
+    </div>
+    <div class="caja" id="res" hidden aria-live="polite">
+      <p class="gris">Escuché</p><p id="oido" style="font-weight:700"></p>
+      <dl id="datos"></dl>
+      <p style="margin-top:16px">¿Quedó bien?</p>
+      <div class="fila"><button class="si" id="si">Sí</button><button class="no" id="no">No</button><button id="otra">Repetir</button></div>
+    </div>
+    <div class="fila"><button id="saltar">Saltar a la frase libre</button></div>
+  </section>
+
+  <section id="fin" hidden>
+    <div class="caja">
+      <p class="frase" id="total"></p>
+      <p>Copia el resultado y pégalo en la conversación del proyecto.</p>
+      <textarea id="informe" readonly aria-label="Resultado"></textarea>
+      <div class="fila"><button class="si" id="copiar">Copiar resultado</button><button id="nuevo">Empezar de nuevo</button></div>
+    </div>
+  </section>
+  <p class="gris" style="margin-top:20px">Esta página no agenda nada ni guarda lo que dices. Para convertir la voz en texto, Chrome puede enviar el audio a Google.</p>
+</main>
+<script src="interprete.js"></script>
+<script>
+(function () {
+  var FRASES = [
+    'Cita con el odontólogo el martes a las 3',
+    'Recuérdame pagar la luz mañana a las 8 de la mañana',
+    'Reunión con el contador el 15 de enero a las 10 y media',
+    'Clase de inglés cada lunes a las 7 de la noche',
+    'Recuérdame en 20 minutos sacar la ropa',
+    'Almuerzo familiar el domingo al mediodía',
+    'Control médico pasado mañana a las 4 y cuarto, avísame una hora antes',
+    'Pagar el arriendo el 5 de cada mes',
+    'Cena el viernes de la próxima semana a las 8 de la noche',
+    'Anota comprar leche, huevos y pan',
+    null // frase libre
+  ];
+  var $ = function (i) { return document.getElementById(i); };
+  var n = 0, notas = [], actual = null, rec = null, oyendo = false;
+  var Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function fechaTxt(f) { var s = f.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function horaTxt(h) { return (h[0] % 12 || 12) + ':' + (h[1] < 10 ? '0' : '') + h[1] + (h[0] < 12 ? ' a. m.' : ' p. m.'); }
+  function avisoTxt(m) { return m % 1440 === 0 ? m / 1440 + ' día(s) antes' : m % 60 === 0 ? m / 60 + ' hora(s) antes' : m + ' minutos antes'; }
+  function campos(r) {
+    var c = [['Tipo', r.tipo.charAt(0).toUpperCase() + r.tipo.slice(1)], ['Qué', r.titulo || 'No lo entendí']];
+    if (r.fecha) c.push(['Fecha', fechaTxt(r.fecha)]);
+    if (r.hora) c.push(['Hora', horaTxt(r.hora)]);
+    if (r.repite) c.push(['Se repite', r.repite]);
+    if (r.aviso) c.push(['Aviso', avisoTxt(r.aviso)]);
+    return c;
+  }
+  function pinta() {
+    parar(); actual = null; $('res').hidden = true; $('aviso').textContent = ''; $('texto').value = '';
+    var fin = n >= FRASES.length, libre = FRASES[n] === null;
+    $('prueba').hidden = fin; $('fin').hidden = !fin;
+    $('paso').textContent = fin ? 'Terminaste' : 'Frase ' + (n + 1) + ' de ' + FRASES.length;
+    $('barra').innerHTML = FRASES.map(function (_, i) { var o = notas[i]; return '<i class="' + (o ? (o.bien ? 'bien' : 'mal') : i === n ? 'ya' : '') + '"></i>'; }).join('');
+    if (fin) return informe();
+    $('lee').textContent = libre ? 'Ahora dilo a tu manera:' : 'Toca el botón y lee en voz alta:';
+    $('frase').textContent = libre ? 'Agenda algo tuyo, como lo dirías normalmente' : '«' + FRASES[n] + '»';
+    $('saltar').hidden = libre;
+  }
+  function muestra(t) {
+    t = t.trim(); if (!t) return;
+    actual = { oido: t, r: Interprete.interpretar(t) };
+    $('oido').textContent = '«' + t + '»';
+    $('datos').textContent = '';
+    campos(actual.r).forEach(function (c) { ['dt', 'dd'].forEach(function (e, i) { var x = document.createElement(e); x.textContent = c[i]; $('datos').appendChild(x); }); });
+    $('res').hidden = false; $('res').scrollIntoView({ block: 'nearest' });
+  }
+  function boton(si) { oyendo = si; $('hablar').className = si ? 'oye' : ''; $('hablar').textContent = si ? 'Te escucho. Toca para terminar' : 'Hablar'; }
+  function parar() { if (rec) { var r = rec; rec = null; r.onresult = r.onerror = r.onend = null; r.abort(); } boton(false); }
+  var ERR = {
+    'not-allowed': 'El micrófono está bloqueado. Toca el ícono a la izquierda de la dirección, entra a Permisos y activa el micrófono.',
+    'service-not-allowed': 'Este navegador no permite reconocer voz. Abre la página en Chrome.',
+    'audio-capture': 'No encuentro el micrófono. Cierra otras apps que lo estén usando.',
+    'network': 'Falló la conexión con el servicio de voz. Revisa internet y prueba otra vez.',
+    'no-speech': 'No escuché nada. Toca Hablar y prueba otra vez.',
+    'language-not-supported': 'Este navegador no tiene español para la voz.'
+  };
+  $('hablar').onclick = function () {
+    if (oyendo && rec) { rec.stop(); return; }
+    $('aviso').textContent = ''; $('res').hidden = true;
+    var texto = '', fallo = '', r = rec = new Voz();
+    r.lang = 'es-CO'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    // En Android cada resultado trae la frase completa hasta ese momento: se usa solo el último.
+    r.onresult = function (e) { texto = e.results[e.results.length - 1][0].transcript; $('hablar').textContent = texto; };
+    r.onerror = function (e) { fallo = e.error; };
+    r.onend = function () {
+      if (rec !== r) return; rec = null; boton(false);
+      if (texto) muestra(texto); else $('aviso').textContent = ERR[fallo] || ERR['no-speech'];
+      if (fallo && fallo !== 'aborted') errores.push(fallo);
+    };
+    boton(true);
+    try { r.start(); } catch (x) { parar(); $('aviso').textContent = 'No pude encender el micrófono. Prueba otra vez.'; }
+  };
+  var errores = [];
+  $('escribir').onsubmit = function (e) { e.preventDefault(); parar(); document.activeElement.blur(); muestra($('texto').value); };
+  function guarda(bien) { if (!actual) return; notas[n] = { bien: bien, oido: actual.oido, r: actual.r }; n++; pinta(); scrollTo(0, 0); }
+  $('si').onclick = function () { guarda(true); };
+  $('no').onclick = function () { guarda(false); };
+  $('otra').onclick = function () { actual = null; $('res').hidden = true; $('texto').value = ''; };
+  $('saltar').onclick = function () { n = FRASES.length - 1; pinta(); };
+  $('nuevo').onclick = function () { n = 0; notas = []; errores = []; pinta(); };
+  function informe() {
+    var h = notas.filter(Boolean), b = h.filter(function (x) { return x.bien; }).length;
+    $('total').textContent = b + ' de ' + h.length + ' quedaron bien';
+    var v = /Android [\d.]+/.exec(navigator.userAgent), c = /Chrome\/\d+/.exec(navigator.userAgent);
+    $('informe').value = ['Prueba de voz: ' + b + ' de ' + h.length, [v && v[0], c && c[0], Voz ? 'voz disponible' : 'sin voz en el navegador'].filter(Boolean).join(', '), errores.length ? 'Errores: ' + errores.join(', ') : '']
+      .concat(notas.map(function (x, i) { return (i + 1) + '. ' + (x.bien ? 'BIEN' : 'MAL') + ' | Frase: ' + (FRASES[i] || 'libre') + ' | Escuchó: ' + x.oido + ' | ' + campos(x.r).map(function (c) { return c[1]; }).join(', '); }))
+      .filter(Boolean).join('\n');
+  }
+  $('copiar').onclick = function () {
+    var ok = function () { $('copiar').textContent = 'Copiado'; setTimeout(function () { $('copiar').textContent = 'Copiar resultado'; }, 2000); };
+    navigator.clipboard.writeText($('informe').value).then(ok, function () { $('informe').select(); document.execCommand('copy'); ok(); });
+  };
+  if (!Voz) { $('hablar').hidden = true; }
+  pinta();
+  if (!Voz) $('aviso').textContent = ERR['service-not-allowed'];
+})();
+</script>
+</body>
+</html>
